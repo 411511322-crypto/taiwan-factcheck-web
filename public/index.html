@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>台灣新聞真偽查核站 | 串接台灣事實查核中心</title>
+    <meta
+      name="description"
+      content="貼上新聞網址或轉傳文字，即時比對台灣事實查核中心（TFC）報告與來源風險指標，支援電腦與手機跨裝置連線。"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container header-inner">
+        <div class="brand">
+          <div class="brand-badge" aria-hidden="true">查</div>
+          <div>
+            <h1>台灣新聞真偽查核站</h1>
+            <p class="subtitle">
+              即時比對
+              <a href="https://tfc-taiwan.org.tw/" target="_blank" rel="noopener noreferrer">
+                台灣事實查核中心（TFC）
+              </a>
+              公開報告・來源可信度分析・選填 AI 深度查核
+            </p>
+          </div>
+        </div>
+
+        <button type="button" id="networkBtn" class="btn-outline btn-sm">
+          📱 跨裝置連線資訊
+        </button>
+      </div>
+    </header>
+
+    <main class="container main-grid">
+      <section class="primary-col">
+        <!-- Input Card -->
+        <div class="card checker-card">
+          <div class="tabs" role="tablist" aria-label="查核輸入模式">
+            <button
+              type="button"
+              role="tab"
+              id="tabUrl"
+              aria-selected="true"
+              class="tab-btn active"
+              data-mode="url"
+            >
+              🔗 貼上新聞網址
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="tabText"
+              aria-selected="false"
+              class="tab-btn"
+              data-mode="text"
+            >
+              💬 貼上新聞文字 / LINE 訊息
+            </button>
+          </div>
+
+          <form id="analyzeForm" class="analyze-form">
+            <div id="urlInputGroup" class="input-group">
+              <label for="newsUrl">新聞或文章網址</label>
+              <div class="url-row">
+                <input
+                  id="newsUrl"
+                  type="url"
+                  inputmode="url"
+                  placeholder="https://news.example.com/article/..."
+                  autocomplete="off"
+                />
+                <button type="button" id="pasteUrlBtn" class="btn-ghost btn-sm">貼上</button>
+              </div>
+              <p class="helper-text">
+                提示：若部分新聞網站阻擋自動擷取，可切換上方「貼上新聞文字」頁籤直接貼上標題與內文。
+              </p>
+            </div>
+
+            <div id="textInputGroup" class="input-group hidden">
+              <label for="newsTitle">新聞標題（選填，有助提升 TFC 比對準確度）</label>
+              <input
+                id="newsTitle"
+                type="text"
+                placeholder="例如：網傳某新冠變異株造成全球大流行？"
+              />
+              <label for="newsText" class="mt-sm">新聞內文或 LINE 轉傳訊息</label>
+              <textarea
+                id="newsText"
+                rows="5"
+                placeholder="貼上完整新聞段落、社群貼文或長輩圖／LINE 轉傳文字..."
+              ></textarea>
+            </div>
+
+            <!-- Optional AI Accordion -->
+            <details class="ai-settings" id="aiDetails">
+              <summary>
+                <span>🤖 進階 AI 深度查核設定（選填・免填也能正常比對 TFC）</span>
+                <span id="aiStatusTag" class="pill pill-muted">未設定 Key</span>
+              </summary>
+              <div class="ai-settings-body">
+                <p class="helper-text">
+                  填入您的 Gemini 或 OpenAI API Key 後，系統會讓 AI 綜合閱讀新聞與 TFC 報告並拆解主張。Key 僅儲存在您的瀏覽器本機，不會存於伺服器硬碟。
+                </p>
+                <div class="ai-fields">
+                  <div>
+                    <label for="aiProvider">AI 模型供應商</label>
+                    <select id="aiProvider">
+                      <option value="gemini">Google Gemini (gemini-2.5-flash)</option>
+                      <option value="openai">OpenAI (gpt-4o-mini)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label for="aiApiKey">API Key</label>
+                    <input
+                      id="aiApiKey"
+                      type="password"
+                      placeholder="貼上您的 API Key（選填）"
+                      autocomplete="off"
+                    />
+                  </div>
+                </div>
+                <div class="ai-actions">
+                  <button type="button" id="saveAiBtn" class="btn-ghost btn-sm">儲存於此裝置</button>
+                  <button type="button" id="clearAiBtn" class="btn-ghost btn-sm">清除 Key</button>
+                </div>
+              </div>
+            </details>
+
+            <div class="submit-row">
+              <button type="submit" id="submitBtn" class="btn-primary">
+                <span class="btn-text">開始查核真偽</span>
+              </button>
+              <div class="sample-links">
+                <span>快速測試：</span>
+                <button type="button" class="link-btn" data-sample="rumor">謠言範例</button>
+                <button type="button" class="link-btn" data-sample="tfc">TFC 查核文章</button>
+              </div>
+            </div>
+          </form>
+        </div>
+
+        <!-- Loading / Error Banner -->
+        <div id="statusBox" class="status-box hidden" role="status" aria-live="polite"></div>
+
+        <!-- Result Section -->
+        <section id="resultSection" class="result-section hidden" aria-live="polite">
+          <!-- Verdict Summary -->
+          <div id="verdictCard" class="card verdict-card">
+            <div class="verdict-top">
+              <div>
+                <span id="verdictBadge" class="verdict-badge">查核結果</span>
+                <h2 id="verdictTitle" class="verdict-title"></h2>
+              </div>
+              <div class="score-box">
+                <span class="score-label">綜合可信度指標</span>
+                <strong id="scoreValue" class="score-value">--</strong>
+                <span class="score-max">/ 100</span>
+              </div>
+            </div>
+            <div class="meter-track" aria-hidden="true">
+              <div id="scoreMeter" class="meter-fill"></div>
+            </div>
+            <p id="verdictSummary" class="verdict-summary"></p>
+            <div id="articleMeta" class="article-meta"></div>
+          </div>
+
+          <!-- TFC Matches -->
+          <div class="card">
+            <div class="card-head">
+              <h3>🏛️ 台灣事實查核中心（TFC）比對結果</h3>
+              <a
+                id="tfcManualLink"
+                href="https://tfc-taiwan.org.tw/"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="btn-ghost btn-sm"
+              >
+                前往 TFC 站內搜尋 ↗
+              </a>
+            </div>
+            <div id="tfcQueriesUsed" class="query-chips"></div>
+            <div id="tfcMatchesList" class="tfc-list"></div>
+          </div>
+
+          <!-- AI Deep Check (if enabled) -->
+          <div id="aiResultCard" class="card hidden">
+            <div class="card-head">
+              <h3>🤖 AI 深度語意分析</h3>
+              <span id="aiModelUsed" class="pill pill-info"></span>
+            </div>
+            <div id="aiResultBody" class="ai-result-body"></div>
+          </div>
+
+          <!-- Source & Heuristic Signals -->
+          <div class="card">
+            <div class="card-head">
+              <h3>🔍 來源網域與文本風險指標</h3>
+              <span id="domainTierPill" class="pill"></span>
+            </div>
+            <p id="domainNote" class="domain-note"></p>
+            <ul id="signalsList" class="signals-list"></ul>
+            <p class="disclaimer">
+              說明：系統自動比對台灣事實查核中心公開資料庫並分析文本結構特徵。若查無直接報告，分數僅供參考，請搭配多家可信媒體與官方公告查證。
+            </p>
+          </div>
+        </section>
+      </section>
+
+      <!-- Sidebar: Recent TFC + Local History -->
+      <aside class="side-col">
+        <div class="card">
+          <div class="card-head">
+            <h3>📢 TFC 最新查核報告</h3>
+            <button type="button" id="refreshRecentBtn" class="btn-ghost btn-sm">重新整理</button>
+          </div>
+          <div id="recentTfcList" class="recent-list">
+            <p class="helper-text">正在載入台灣事實查核中心最新報告...</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>🕘 本機查核紀錄</h3>
+            <button type="button" id="clearHistoryBtn" class="btn-ghost btn-sm">清除</button>
+          </div>
+          <div id="historyList" class="history-list">
+            <p class="helper-text">尚無查核紀錄</p>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- Multi-Device Network Info Modal -->
+    <dialog id="networkDialog" class="network-dialog">
+      <div class="dialog-header">
+        <h3>📱 如何讓所有裝置連上此網站？</h3>
+        <button type="button" id="closeDialogBtn" class="btn-ghost btn-sm" aria-label="關閉">✕</button>
+      </div>
+      <div id="networkDialogBody" class="dialog-body">
+        <p class="helper-text">正在偵測目前網路連線資訊...</p>
+      </div>
+    </dialog>
+
+    <footer class="site-footer">
+      <div class="container">
+        <p>
+          事實查核資料來源：
+          <a href="https://tfc-taiwan.org.tw/" target="_blank" rel="noopener noreferrer">
+            台灣事實查核中心 Taiwan FactCheck Center
+          </a>
+          ・本工具僅供輔助辨識參考
+        </p>
+      </div>
+    </footer>
+
+    <script src="/app.js"></script>
+  </body>
+</html>
